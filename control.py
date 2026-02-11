@@ -1,54 +1,65 @@
 import os
 from datetime import datetime
+import flet as ft
 
 FILE_NAME = "history.txt"
 
 
-def read_history():
-    data = []
+def main(page: ft.Page):
+    page.title = "Приветствия"
+
+    history = []
+
     if os.path.isfile(FILE_NAME):
-        f = open(FILE_NAME, "r", encoding="utf-8")
-        for line in f:
-            data.append(line.strip())
-        f.close()
-    return data[-5:]
+        with open(FILE_NAME, "r", encoding="utf-8") as f:
+            history = [line.strip() for line in f][-5:]
 
+    history_text = ft.Column()
+    name_input = ft.TextField(label="Имя")
 
-def write_history(data):
-    f = open(FILE_NAME, "w", encoding="utf-8")
-    for line in data:
-        f.write(line + "\n")
-    f.close()
+    def update_view():
+        history_text.controls.clear()
+        if not history:
+            history_text.controls.append(ft.Text("История пустая"))
+        else:
+            for h in history:
+                history_text.controls.append(ft.Text(h))
+        page.update()
 
+    def add(e):
+        name = name_input.value.strip()
+        if name == "":
+            return
 
-history = read_history()
+        now = datetime.now().strftime("%H:%M")
+        text = f"[{now}] Привет, {name}!"
 
-while True:
-    print("\n--- ПОСЛЕДНИЕ ПРИВЕТСТВИЯ ---")
-    if len(history) == 0:
-        print("[история пустая]")
-    else:
-        for h in history:
-            print(h)
+        history.append(text)
+        if len(history) > 5:
+            history.pop(0)
 
-    user_name = input("\nВведите имя (0 = очистить, выход = выйти): ").strip()
+        with open(FILE_NAME, "w", encoding="utf-8") as f:
+            for line in history:
+                f.write(line + "\n")
 
-    if user_name.lower() == "выход":
-        break
+        name_input.value = ""
+        update_view()
 
-    if user_name == "0":
+    def clear(e):
+        history.clear()
         if os.path.isfile(FILE_NAME):
             os.remove(FILE_NAME)
-        history.clear()
-        print("История удалена")
-        continue
+        update_view()
 
-    if user_name != "":
-        now_time = datetime.now().strftime("%H:%M")
-        text = "[" + now_time + "] " + "Привет, " + user_name + "!"
-        history.append(text)
+    page.add(
+        ft.Text("Последние приветствия"),
+        history_text,
+        name_input,
+        ft.ElevatedButton("Отправить", on_click=add),
+        ft.ElevatedButton("Очистить", on_click=clear),
+    )
 
-        if len(history) > 5:
-            history = history[-5:]
+    update_view()
 
-        write_history(history)
+
+ft.app(main)
